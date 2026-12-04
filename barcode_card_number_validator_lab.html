@@ -1,0 +1,1914 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Barcode & Card Number Validator Lab</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Subtle custom scrollbars for horizontal math strips and tables */
+    .custom-scroll::-webkit-scrollbar {
+      height: 6px;
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- ==================== HEADER & NAVIGATION ==================== -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between py-4 gap-4">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+            <!-- Barcode / Checkmark Icon -->
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 5v14M7 5v14M11 5v14M15 5v8m0 0l2 2 4-4M19 5v3" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900">
+              Barcode &amp; Card Number Validator Lab
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-500">
+              Calculate check digits, simulate typing mistakes, and uncover mathematical blind spots.
+            </p>
+          </div>
+        </div>
+
+        <!-- 3 Main Navigation Tabs -->
+        <nav class="flex bg-slate-100 p-1 rounded-xl self-start md:self-auto w-full md:w-auto overflow-x-auto" aria-label="Lab Sections">
+          <button id="tab-btn-verify" onclick="switchTab('verify')" class="tab-btn flex-1 md:flex-none px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all whitespace-nowrap bg-white text-indigo-600 shadow-sm">
+            1. Verify &amp; Calculate
+          </button>
+          <button id="tab-btn-simulate" onclick="switchTab('simulate')" class="tab-btn flex-1 md:flex-none px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all whitespace-nowrap text-slate-600 hover:text-slate-900">
+            2. Mistake Simulator &amp; Report
+          </button>
+          <button id="tab-btn-compare" onclick="switchTab('compare')" class="tab-btn flex-1 md:flex-none px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all whitespace-nowrap text-slate-600 hover:text-slate-900">
+            3. Compare Standards
+          </button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- ==================== TAB 1: VERIFY & CALCULATE ==================== -->
+    <section id="tab-verify" class="space-y-6">
+      <!-- Standard Selector Bar -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Select Check-Digit Standard</span>
+          <span id="standard-rule-badge" class="text-xs font-medium text-indigo-700 bg-indigo-50 border border-indigo-100 px-3 py-1 rounded-full"></span>
+        </div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5" id="standard-selector-verify">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Input & Visual Artifact Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left: Input, Actions, Presets -->
+        <div class="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col justify-between space-y-5">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <label for="number-input" class="text-sm font-bold text-slate-800">Enter Number</label>
+              <span id="length-indicator" class="text-xs font-mono font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">0 / 16 digits</span>
+            </div>
+            <div class="relative">
+              <input
+                id="number-input"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="Enter digits..."
+                class="w-full font-mono text-lg sm:text-xl tracking-wider px-4 py-3.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 outline-none transition-all text-slate-900 bg-slate-50/50"
+              />
+            </div>
+            <p class="text-xs text-slate-500 mt-2">
+              Spaces and hyphens are automatically ignored. Enter full length to verify, or omit the last digit and click <strong>Calculate / Fix Check Digit</strong>.
+            </p>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-wrap gap-2.5 mt-4">
+              <button onclick="handleGenerateValid()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 active:scale-[0.99] transition-all shadow-sm">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                Generate Valid Number
+              </button>
+              <button onclick="handleFixCheckDigit()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 active:scale-[0.99] transition-all">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                Calculate / Fix Check Digit
+              </button>
+            </div>
+          </div>
+
+          <!-- Edge-Case Presets -->
+          <div class="pt-4 border-t border-slate-100">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">Curated Edge-Case Presets</div>
+            <div id="preset-buttons" class="flex flex-wrap gap-2">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Live Visual Artifact Preview -->
+        <div class="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Live Artifact Preview</span>
+            <span class="text-xs text-slate-500">Check digit highlighted</span>
+          </div>
+          <div id="artifact-preview" class="flex-1 flex items-center justify-center py-2">
+            <!-- Populated by JS (Card, SVG Barcode, or Book ISBN) -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Validation Verdict Banner -->
+      <div id="verdict-banner" class="rounded-2xl p-4 sm:p-5 border flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Step-by-Step Math Visualizer -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">Step-by-Step Checksum Math Visualizer</h2>
+            <p class="text-xs sm:text-sm text-slate-500">See how each digit's position and weight contribute to the final check digit.</p>
+          </div>
+          <button id="send-to-sim-btn" onclick="sendToSimulator()" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-all shadow-sm shrink-0">
+            Send this valid number to Mistake Simulator
+            <span aria-hidden="true">→</span>
+          </button>
+        </div>
+
+        <!-- Horizontal Digit Tiles -->
+        <div id="math-tiles-container" class="flex gap-2.5 overflow-x-auto pb-3 custom-scroll">
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- Equation Summary Box -->
+        <div id="math-summary-box" class="bg-slate-50 border border-slate-200 rounded-xl p-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: MISTAKE SIMULATOR & REPORT ==================== -->
+    <section id="tab-simulate" class="hidden space-y-6">
+      <!-- Base Number & Standard Bar -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Active Standard:</span>
+          <select id="sim-standard-select" onchange="handleStandardChange(this.value)" class="text-sm font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-indigo-500/20">
+            <option value="luhn">Luhn (Bank Card — 16)</option>
+            <option value="ean13">EAN-13 (Barcode — 13)</option>
+            <option value="upca">UPC-A (Barcode — 12)</option>
+            <option value="isbn10">ISBN-10 (Book ID — 10)</option>
+          </select>
+          <span class="text-xs text-slate-400 hidden sm:inline">|</span>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold text-slate-500">Base Number:</span>
+            <span id="sim-base-display" class="font-mono text-sm sm:text-base font-bold text-slate-900 bg-slate-100 px-3 py-1 rounded-lg"></span>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="handleGenerateValid()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-all">
+            New Random Valid
+          </button>
+          <button onclick="loadDefaultBlindSpotPreset()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition-all">
+            Load Blind-Spot Preset
+          </button>
+          <button id="sim-autofix-btn" onclick="handleFixCheckDigit()" class="hidden px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-all">
+            Auto-Fix Check Digit
+          </button>
+        </div>
+      </div>
+
+      <!-- SECTION 1: INTERACTIVE MANUAL MISTAKE PLAYGROUND -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">1. Interactive Manual Mistake Playground</h2>
+            <p class="text-xs sm:text-sm text-slate-500">
+              Click any digit to change it, click <span class="font-mono font-bold text-indigo-600">⇄</span> between digits to swap neighbors, or use Jump Swap mode to swap any two positions.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="jump-swap-toggle" onclick="toggleJumpSwapMode()" class="px-3.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition-all">
+              Swap Two Custom Positions
+            </button>
+            <button onclick="resetPlayground()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-all">
+              Reset to Original
+            </button>
+          </div>
+        </div>
+
+        <!-- Jump Swap Helper Banner -->
+        <div id="jump-swap-banner" class="hidden bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-medium px-4 py-2.5 rounded-xl flex items-center justify-between">
+          <span id="jump-swap-instruction">Jump Swap Mode active: Click the first digit tile you want to swap.</span>
+          <button onclick="toggleJumpSwapMode()" class="text-indigo-600 hover:underline font-semibold ml-3">Cancel</button>
+        </div>
+
+        <!-- Interactive Tiles Strip -->
+        <div id="playground-tiles" class="flex items-center gap-1 overflow-x-auto py-3 px-1 custom-scroll">
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- Inline Digit Picker (shown when a tile is clicked in normal mode) -->
+        <div id="digit-picker-panel" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div class="text-xs font-semibold text-slate-700">
+            Change digit at position <span id="picker-pos-label" class="font-mono font-bold text-indigo-600"></span>:
+          </div>
+          <div id="picker-buttons" class="flex flex-wrap gap-1.5">
+            <!-- 0-9 (and X) buttons -->
+          </div>
+          <button onclick="closeDigitPicker()" class="text-xs font-semibold text-slate-500 hover:text-slate-800">Close</button>
+        </div>
+
+        <!-- Live Playground Verdict -->
+        <div id="playground-verdict" class="rounded-xl p-4 border transition-all">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- SECTION 2: AUTOMATED EXHAUSTIVE MISTAKE STRESS-TEST & REPORT -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">2. Automated Exhaustive Mistake Stress-Test &amp; Report</h2>
+            <p class="text-xs sm:text-sm text-slate-500">
+              Systematically mutates the base number across 4 real-world typing mistake categories to expose blind spots.
+            </p>
+          </div>
+          <button onclick="runExhaustiveSimulation()" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-all shadow-sm shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+            Run Exhaustive Mistake Simulation
+          </button>
+        </div>
+
+        <!-- Summary Metrics Dashboard -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5" id="sim-metrics-grid">
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- Category Breakdown Stacked Bars -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-800">Detection Rate by Mistake Category</h3>
+            <div class="flex items-center gap-4 text-xs font-medium">
+              <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-emerald-500 inline-block"></span> Caught</span>
+              <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-rose-500 inline-block"></span> Slipped Through</span>
+            </div>
+          </div>
+          <div id="sim-category-bars" class="space-y-3.5">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Interactive Results Explorer -->
+        <div class="space-y-3">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <!-- Filter Pills -->
+            <div class="flex flex-wrap items-center gap-2" id="sim-filter-pills">
+              <button onclick="setSimStatusFilter('all')" id="filter-pill-all" class="px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all bg-slate-900 text-white">
+                All
+              </button>
+              <button onclick="setSimStatusFilter('slipped')" id="filter-pill-slipped" class="px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100">
+                Slipped Through Only (Blind Spots) <span id="slipped-badge-count" class="ml-1 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px]">0</span>
+              </button>
+              <button onclick="setSimStatusFilter('caught')" id="filter-pill-caught" class="px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100">
+                Caught Only
+              </button>
+            </div>
+
+            <!-- Category Dropdown -->
+            <div class="flex items-center gap-2">
+              <label for="sim-category-filter" class="text-xs font-semibold text-slate-500">Category:</label>
+              <select id="sim-category-filter" onchange="renderSimulationTable()" class="text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg px-3 py-1.5 outline-none focus:border-indigo-500">
+                <option value="all">All Categories</option>
+                <option value="single">Single-Digit Typos</option>
+                <option value="adjacent">Adjacent Swaps</option>
+                <option value="jump">Jump Swaps (2 apart)</option>
+                <option value="double">Double-Digit Typos</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Results Table -->
+          <div class="border border-slate-200 rounded-xl overflow-hidden">
+            <div class="overflow-x-auto max-h-[460px] custom-scroll">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-slate-50 border-b border-slate-200 sticky top-0 z-10">
+                  <tr class="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <th class="py-3 px-4">Mistake Type</th>
+                    <th class="py-3 px-3">Pos</th>
+                    <th class="py-3 px-4">Mutated Number</th>
+                    <th class="py-3 px-3">Status</th>
+                    <th class="py-3 px-4">Reason / Math Note</th>
+                    <th class="py-3 px-4 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="sim-results-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm bg-white">
+                  <!-- Populated by JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div id="sim-table-footer" class="text-xs text-slate-500 flex justify-between items-center px-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: COMPARE STANDARDS ==================== -->
+    <section id="tab-compare" class="hidden space-y-6">
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Cross-Standard Empirical Benchmark</h2>
+            <p class="text-xs sm:text-sm text-slate-500">
+              Generate 100 random valid numbers per standard and test thousands of typing mistakes in real time to compare detection strength.
+            </p>
+          </div>
+          <button id="run-benchmark-btn" onclick="runCrossStandardBenchmark()" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 active:scale-[0.99] transition-all shadow-sm shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+            </svg>
+            Run Benchmark (100 Numbers / Standard)
+          </button>
+        </div>
+
+        <!-- Benchmark Table & Visual Bars -->
+        <div id="benchmark-results-container" class="overflow-x-auto border border-slate-200 rounded-xl">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Key Takeaways & Real-World Tradeoffs -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-2.5">
+          <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-sm">1</div>
+          <h3 class="text-sm font-bold text-slate-900">Why Luhn Beats EAN-13 on Adjacent Swaps</h3>
+          <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            In EAN-13 and UPC-A, adjacent weights are <strong>1 and 3</strong> (difference = 2). Whenever two swapped digits differ by 5 (like <span class="font-mono font-semibold text-rose-600">16 ↔ 61</span> or <span class="font-mono font-semibold text-rose-600">38 ↔ 83</span>), <span class="font-mono">2 × 5 = 10 ≡ 0 (mod 10)</span>, so ~11.1% of adjacent swaps slip through. Luhn's digit-summing doubling only fails on <span class="font-mono font-semibold text-rose-600">09 ↔ 90</span> (~2.2% of swaps).
+          </p>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-2.5">
+          <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-sm">2</div>
+          <h3 class="text-sm font-bold text-slate-900">Why ISBN-10 Catches 100% of Swaps (Even Jump Swaps!)</h3>
+          <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            ISBN-10 uses <strong>modulo 11</strong> (a prime number) with unique weights 10 down to 1. Because 11 is prime, no non-zero digit difference multiplied by a weight difference can ever be a multiple of 11. The tradeoff? Remainders can be 10, requiring the letter <span class="font-mono font-bold text-indigo-600">X</span>—which retail barcode scanners avoid by sticking to Mod 10.
+          </p>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-2.5">
+          <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold text-sm">3</div>
+          <h3 class="text-sm font-bold text-slate-900">Error Detection ≠ Cryptographic Security</h3>
+          <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            Check digits are designed to catch <strong>accidental human typing or scanning mistakes</strong>, not deliberate forgery. Anyone who knows the public formula can easily generate a valid-looking card or barcode number. Real security relies on server-side verification, encryption, and cryptographic hashes.
+          </p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== INSPECT MATH MODAL ==================== -->
+  <div id="inspect-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4" onclick="closeInspectModal(event)">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden" onclick="event.stopPropagation()">
+      <!-- Modal Header -->
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div>
+          <h3 class="text-base font-bold text-slate-900" id="modal-title">Side-by-Side Checksum Inspection</h3>
+          <p class="text-xs text-slate-500" id="modal-subtitle">Comparing Original vs Mutated step-by-step calculation</p>
+        </div>
+        <button onclick="closeInspectModal()" class="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-all">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div id="modal-body" class="p-5 overflow-y-auto space-y-5 custom-scroll">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex justify-end">
+        <button onclick="closeInspectModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 transition-all">
+          Close Inspection
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== JAVASCRIPT LOGIC ==================== -->
+  <script>
+    /**
+     * =========================================================================
+     * 1. STANDARDS DEFINITIONS & CHECKSUM ALGORITHMS
+     * =========================================================================
+     */
+    const STANDARDS = {
+      luhn: {
+        id: 'luhn',
+        name: 'Luhn Algorithm',
+        shortName: 'Luhn (Card)',
+        category: 'Bank Cards',
+        length: 16,
+        mod: 10,
+        ruleSummary: 'Double every 2nd digit from right (if >9, subtract 9); sum mod 10 = 0',
+        format: (str) => str.replace(/(.{4})/g, '$1 ').trim(),
+        allowXLast: false,
+        presets: [
+          { label: '09 / 90 Blind-Spot Card', base15: '453209129084715', note: 'Contains 09 & 90 pairs' },
+          { label: 'Twin Digits Card', base15: '510510510510510', note: 'Contains repeated digits' },
+        ],
+        evaluate(cleanStr) {
+          const steps = [];
+          let sum = 0;
+          const len = this.length;
+          for (let i = 0; i < cleanStr.length; i++) {
+            const ch = cleanStr[i];
+            const val = parseInt(ch, 10);
+            const isDoubled = (len - 1 - i) % 2 === 1;
+            let contrib = val;
+            let opText = '×1';
+            if (isDoubled) {
+              const doubled = val * 2;
+              contrib = doubled > 9 ? doubled - 9 : doubled;
+              opText = doubled > 9 ? `×2=${doubled}−9` : `×2`;
+            }
+            sum += contrib;
+            steps.push({ index: i, char: ch, val, opText, contrib, isCheck: i === len - 1 });
+          }
+          const rem = sum % 10;
+          return { steps, sum, mod: 10, rem, isValid: cleanStr.length === len && rem === 0 };
+        },
+        computeCheckDigit(baseStr) {
+          // baseStr has length 15
+          let sum = 0;
+          const len = this.length;
+          for (let i = 0; i < len - 1; i++) {
+            const val = parseInt(baseStr[i], 10);
+            const isDoubled = (len - 1 - i) % 2 === 1;
+            let contrib = val;
+            if (isDoubled) {
+              const doubled = val * 2;
+              contrib = doubled > 9 ? doubled - 9 : doubled;
+            }
+            sum += contrib;
+          }
+          return String((10 - (sum % 10)) % 10);
+        },
+      },
+
+      ean13: {
+        id: 'ean13',
+        name: 'EAN-13',
+        shortName: 'EAN-13 (Barcode)',
+        category: 'Product Barcodes',
+        length: 13,
+        mod: 10,
+        ruleSummary: 'Alternating weights 1, 3, 1, 3...; total weighted sum mod 10 = 0',
+        format: (str) => (str.length >= 13 ? `${str.slice(0, 1)} ${str.slice(1, 7)} ${str.slice(7, 13)}` : str),
+        allowXLast: false,
+        presets: [
+          { label: '16 / 38 Blind-Spot Barcode', base12: '400616381234', note: 'Contains pairs differing by 5' },
+          { label: 'Classic Grocery EAN-13', base12: '590123412345', note: 'Standard retail format' },
+        ],
+        evaluate(cleanStr) {
+          const steps = [];
+          let sum = 0;
+          const len = this.length;
+          for (let i = 0; i < cleanStr.length; i++) {
+            const ch = cleanStr[i];
+            const val = parseInt(ch, 10);
+            const weight = i === len - 1 ? 1 : i % 2 === 0 ? 1 : 3;
+            const contrib = val * weight;
+            sum += contrib;
+            steps.push({ index: i, char: ch, val, opText: `×${weight}`, contrib, isCheck: i === len - 1 });
+          }
+          const rem = sum % 10;
+          return { steps, sum, mod: 10, rem, isValid: cleanStr.length === len && rem === 0 };
+        },
+        computeCheckDigit(baseStr) {
+          let sum = 0;
+          for (let i = 0; i < 12; i++) {
+            const val = parseInt(baseStr[i], 10);
+            const weight = i % 2 === 0 ? 1 : 3;
+            sum += val * weight;
+          }
+          return String((10 - (sum % 10)) % 10);
+        },
+      },
+
+      upca: {
+        id: 'upca',
+        name: 'UPC-A',
+        shortName: 'UPC-A (Barcode)',
+        category: 'Retail Barcodes',
+        length: 12,
+        mod: 10,
+        ruleSummary: 'Alternating weights 3, 1, 3, 1...; total weighted sum mod 10 = 0',
+        format: (str) => (str.length >= 12 ? `${str.slice(0, 1)} ${str.slice(1, 6)} ${str.slice(6, 11)} ${str.slice(11, 12)}` : str),
+        allowXLast: false,
+        presets: [
+          { label: '16 / 38 Blind-Spot UPC', base11: '03601638123', note: 'Contains pairs differing by 5' },
+          { label: 'Standard Retail UPC-A', base11: '04210000526', note: 'Common US retail barcode' },
+        ],
+        evaluate(cleanStr) {
+          const steps = [];
+          let sum = 0;
+          const len = this.length;
+          for (let i = 0; i < cleanStr.length; i++) {
+            const ch = cleanStr[i];
+            const val = parseInt(ch, 10);
+            const weight = i === len - 1 ? 1 : i % 2 === 0 ? 3 : 1;
+            const contrib = val * weight;
+            sum += contrib;
+            steps.push({ index: i, char: ch, val, opText: `×${weight}`, contrib, isCheck: i === len - 1 });
+          }
+          const rem = sum % 10;
+          return { steps, sum, mod: 10, rem, isValid: cleanStr.length === len && rem === 0 };
+        },
+        computeCheckDigit(baseStr) {
+          let sum = 0;
+          for (let i = 0; i < 11; i++) {
+            const val = parseInt(baseStr[i], 10);
+            const weight = i % 2 === 0 ? 3 : 1;
+            sum += val * weight;
+          }
+          return String((10 - (sum % 10)) % 10);
+        },
+      },
+
+      isbn10: {
+        id: 'isbn10',
+        name: 'ISBN-10',
+        shortName: 'ISBN-10 (Book ID)',
+        category: 'Book IDs',
+        length: 10,
+        mod: 11,
+        ruleSummary: 'Weights 10 down to 1; sum mod 11 = 0 (last char can be X = 10)',
+        format: (str) => (str.length >= 10 ? `${str.slice(0, 1)}-${str.slice(1, 5)}-${str.slice(5, 9)}-${str.slice(9, 10)}` : str),
+        allowXLast: true,
+        presets: [
+          { label: 'ISBN Ending in X', base9: '080442957', note: 'Check digit is X (10)' },
+          { label: 'Classic Textbook ISBN', base9: '030640615', note: 'Standard numeric check digit' },
+        ],
+        evaluate(cleanStr) {
+          const steps = [];
+          let sum = 0;
+          const len = this.length;
+          for (let i = 0; i < cleanStr.length; i++) {
+            const ch = cleanStr[i].toUpperCase();
+            const val = ch === 'X' ? 10 : parseInt(ch, 10);
+            const weight = 10 - i;
+            const contrib = val * weight;
+            sum += contrib;
+            steps.push({ index: i, char: ch, val, opText: `×${weight}`, contrib, isCheck: i === len - 1 });
+          }
+          const rem = sum % 11;
+          return { steps, sum, mod: 11, rem, isValid: cleanStr.length === len && rem === 0 };
+        },
+        computeCheckDigit(baseStr) {
+          let sum = 0;
+          for (let i = 0; i < 9; i++) {
+            const val = parseInt(baseStr[i], 10);
+            sum += val * (10 - i);
+          }
+          const checkVal = (11 - (sum % 11)) % 11;
+          return checkVal === 10 ? 'X' : String(checkVal);
+        },
+      },
+    };
+
+    /**
+     * =========================================================================
+     * 2. APPLICATION STATE
+     * =========================================================================
+     */
+    const state = {
+      activeTab: 'verify',
+      standardId: 'luhn',
+      rawInput: '',
+      // Playground state
+      playgroundMutated: '',
+      playgroundChangedIndices: [],
+      playgroundActionDesc: '',
+      pickerIndex: null,
+      jumpSwapMode: false,
+      jumpSwapFirstIndex: null,
+      // Simulation report state
+      simResults: [],
+      simSummary: null,
+      simStatusFilter: 'all',
+      // Benchmark state
+      benchmarkDone: false,
+    };
+
+    /**
+     * =========================================================================
+     * 3. HELPER UTILITIES
+     * =========================================================================
+     */
+    function sanitizeInput(str, std) {
+      const upper = str.toUpperCase().replace(/[\s-]/g, '');
+      let cleaned = '';
+      for (let i = 0; i < upper.length; i++) {
+        const ch = upper[i];
+        if (ch >= '0' && ch <= '9') {
+          cleaned += ch;
+        } else if (std.allowXLast && ch === 'X' && cleaned.length === std.length - 1) {
+          cleaned += 'X';
+        }
+      }
+      return cleaned.slice(0, std.length);
+    }
+
+    function buildPresetNumber(std, preset) {
+      const base = preset.base15 || preset.base12 || preset.base11 || preset.base9;
+      return base + std.computeCheckDigit(base);
+    }
+
+    function generateRandomValid(std) {
+      let base = '';
+      for (let i = 0; i < std.length - 1; i++) {
+        base += String(Math.floor(Math.random() * 10));
+      }
+      return base + std.computeCheckDigit(base);
+    }
+
+    function explainBlindSpot(stdId, category, positions, origStr, mutStr) {
+      if (category === 'adjacent') {
+        const [i, j] = positions;
+        const a = origStr[i];
+        const b = origStr[j];
+        if (stdId === 'luhn' && ((a === '0' && b === '9') || (a === '9' && b === '0'))) {
+          return "`0` and `9` are fixed points under Luhn doubling (0→0, 9→18→9), so swapping `09` ↔ `90` leaves the sum unchanged.";
+        }
+        if ((stdId === 'ean13' || stdId === 'upca') && Math.abs(parseInt(a, 10) - parseInt(b, 10)) === 5) {
+          return `Digits ${a} & ${b} differ by 5. Since weight difference is 2, 2 × 5 = 10 ≡ 0 (mod 10), leaving the check digit unchanged.`;
+        }
+        if ((stdId === 'ean13' || stdId === 'upca') && j === stdId === 'ean13' ? 12 : 11) {
+          // Edge case: check digit and previous digit both have weight 1?
+          // In EAN-13: index 11 has weight 3, index 12 has weight 1 (diff 2).
+          // In UPC-A: index 10 has weight 3, index 11 has weight 1 (diff 2).
+        }
+        return "Adjacent swap produced an identical weighted sum modulo " + STANDARDS[stdId].mod + ".";
+      }
+      if (category === 'jump') {
+        if (stdId === 'luhn' || stdId === 'ean13' || stdId === 'upca') {
+          return "Positions 2 apart share the exact same weight/rule, so swapping them never changes the total sum!";
+        }
+        return "Jump swap left the weighted sum unchanged modulo " + STANDARDS[stdId].mod + ".";
+      }
+      if (category === 'double') {
+        return `The two digit errors cancelled each other out modulo ${STANDARDS[stdId].mod}.`;
+      }
+      return `The modified number still satisfied sum mod ${STANDARDS[stdId].mod} = 0.`;
+    }
+
+    /**
+     * =========================================================================
+     * 4. NAVIGATION & STANDARD SWITCHING
+     * =========================================================================
+     */
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      ['verify', 'simulate', 'compare'].forEach((t) => {
+        const sec = document.getElementById(`tab-${t}`);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (t === tabName) {
+          sec.classList.remove('hidden');
+          btn.classList.add('bg-white', 'text-indigo-600', 'shadow-sm');
+          btn.classList.remove('text-slate-600', 'hover:text-slate-900');
+        } else {
+          sec.classList.add('hidden');
+          btn.classList.remove('bg-white', 'text-indigo-600', 'shadow-sm');
+          btn.classList.add('text-slate-600', 'hover:text-slate-900');
+        }
+      });
+
+      if (tabName === 'simulate') {
+        syncSimulatorView();
+      } else if (tabName === 'compare' && !state.benchmarkDone) {
+        runCrossStandardBenchmark();
+      }
+    }
+
+    function handleStandardChange(newStdId) {
+      state.standardId = newStdId;
+      const std = STANDARDS[newStdId];
+      // Load the first curated blind-spot preset by default so Tab 2 is immediately rich
+      state.rawInput = buildPresetNumber(std, std.presets[0]);
+      document.getElementById('sim-standard-select').value = newStdId;
+      renderStandardSelectors();
+      renderVerifyTab();
+      if (state.activeTab === 'simulate') {
+        syncSimulatorView();
+      }
+    }
+
+    function sendToSimulator() {
+      const std = STANDARDS[state.standardId];
+      const clean = sanitizeInput(state.rawInput, std);
+      if (clean.length === std.length - 1 || (clean.length === std.length && !std.evaluate(clean).isValid)) {
+        handleFixCheckDigit();
+      }
+      switchTab('simulate');
+    }
+
+    function loadDefaultBlindSpotPreset() {
+      const std = STANDARDS[state.standardId];
+      state.rawInput = buildPresetNumber(std, std.presets[0]);
+      renderVerifyTab();
+      syncSimulatorView();
+    }
+
+    /**
+     * =========================================================================
+     * 5. TAB 1: VERIFY & CALCULATE RENDERING
+     * =========================================================================
+     */
+    function renderStandardSelectors() {
+      const container = document.getElementById('standard-selector-verify');
+      container.innerHTML = Object.values(STANDARDS)
+        .map((std) => {
+          const active = std.id === state.standardId;
+          return `
+            <button
+              onclick="handleStandardChange('${std.id}')"
+              class="text-left p-3 rounded-xl border transition-all ${
+                active
+                  ? 'border-indigo-600 bg-indigo-50/70 ring-2 ring-indigo-600/15'
+                  : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+              }"
+            >
+              <div class="flex items-center justify-between">
+                <span class="text-xs sm:text-sm font-bold ${active ? 'text-indigo-700' : 'text-slate-800'}">${std.name}</span>
+                <span class="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded ${
+                  active ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-500'
+                }">${std.length} chars</span>
+              </div>
+              <div class="text-[11px] text-slate-500 mt-0.5">${std.category}</div>
+            </button>
+          `;
+        })
+        .join('');
+
+      document.getElementById('standard-rule-badge').textContent = STANDARDS[state.standardId].ruleSummary;
+    }
+
+    function renderVerifyTab() {
+      const std = STANDARDS[state.standardId];
+      const clean = sanitizeInput(state.rawInput, std);
+      const inputEl = document.getElementById('number-input');
+      if (document.activeElement !== inputEl) {
+        inputEl.value = std.format(clean);
+      }
+
+      // Length badge
+      const lenEl = document.getElementById('length-indicator');
+      lenEl.textContent = `${clean.length} / ${std.length} ${std.allowXLast ? 'chars' : 'digits'}`;
+      lenEl.className = `text-xs font-mono font-semibold px-2.5 py-0.5 rounded-full ${
+        clean.length === std.length
+          ? 'bg-indigo-50 text-indigo-700'
+          : 'bg-amber-50 text-amber-700'
+      }`;
+
+      // Presets
+      const presetContainer = document.getElementById('preset-buttons');
+      presetContainer.innerHTML = std.presets
+        .map((p, idx) => {
+          const fullNum = buildPresetNumber(std, p);
+          return `
+            <button
+              onclick="applyPreset(${idx})"
+              class="text-left px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-200 transition-all group"
+            >
+              <div class="text-xs font-semibold text-slate-800 group-hover:text-indigo-700">${p.label}</div>
+              <div class="text-[11px] font-mono text-slate-500">${std.format(fullNum)}</div>
+            </button>
+          `;
+        })
+        .join('');
+
+      // Evaluate
+      const evalRes = std.evaluate(clean);
+      let expectedCheck = null;
+      if (clean.length >= std.length - 1) {
+        expectedCheck = std.computeCheckDigit(clean.slice(0, std.length - 1));
+      }
+
+      renderArtifactPreview(std, clean, evalRes.isValid);
+      renderVerdictBanner(std, clean, evalRes, expectedCheck);
+      renderMathVisualizer(std, clean, evalRes, expectedCheck);
+    }
+
+    function applyPreset(idx) {
+      const std = STANDARDS[state.standardId];
+      state.rawInput = buildPresetNumber(std, std.presets[idx]);
+      renderVerifyTab();
+    }
+
+    function handleGenerateValid() {
+      const std = STANDARDS[state.standardId];
+      state.rawInput = generateRandomValid(std);
+      renderVerifyTab();
+      if (state.activeTab === 'simulate') {
+        syncSimulatorView();
+      }
+    }
+
+    function handleFixCheckDigit() {
+      const std = STANDARDS[state.standardId];
+      let clean = sanitizeInput(state.rawInput, std);
+      if (clean.length < std.length - 1) {
+        // Pad with random digits to reach base length
+        while (clean.length < std.length - 1) {
+          clean += String(Math.floor(Math.random() * 10));
+        }
+      }
+      const base = clean.slice(0, std.length - 1);
+      state.rawInput = base + std.computeCheckDigit(base);
+      renderVerifyTab();
+      if (state.activeTab === 'simulate') {
+        syncSimulatorView();
+      }
+    }
+
+    function renderArtifactPreview(std, clean, isValid) {
+      const container = document.getElementById('artifact-preview');
+      const padded = clean.padEnd(std.length, '•');
+      const checkChar = padded[std.length - 1];
+      const checkBadgeClass = isValid
+        ? 'bg-emerald-400/25 text-emerald-200 border border-emerald-400/50'
+        : 'bg-rose-400/25 text-rose-200 border border-rose-400/50';
+
+      if (std.id === 'luhn') {
+        const g1 = padded.slice(0, 4);
+        const g2 = padded.slice(4, 8);
+        const g3 = padded.slice(8, 12);
+        const g4Body = padded.slice(12, 15);
+        container.innerHTML = `
+          <div class="w-full max-w-sm rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-5 shadow-lg relative overflow-hidden">
+            <div class="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-indigo-500/20 blur-2xl"></div>
+            <div class="flex items-center justify-between mb-6 relative">
+              <span class="text-[10px] font-bold tracking-widest uppercase text-indigo-300 bg-indigo-500/20 px-2 py-0.5 rounded">LAB TEST CARD — NOT REAL</span>
+              <div class="w-9 h-6 rounded-md bg-gradient-to-br from-amber-200 to-amber-400 border border-amber-300/60 opacity-90"></div>
+            </div>
+            <div class="font-mono text-lg sm:text-xl tracking-widest flex items-center justify-between mb-5 relative">
+              <span>${g1}</span>
+              <span>${g2}</span>
+              <span>${g3}</span>
+              <span>${g4Body}<span class="px-1 rounded ${checkBadgeClass}">${checkChar}</span></span>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-slate-400 relative">
+              <div>
+                <div class="text-[9px] uppercase tracking-wider text-slate-500">Algorithm</div>
+                <div class="font-semibold text-slate-200">LUHN MOD-10</div>
+              </div>
+              <div class="text-right">
+                <div class="text-[9px] uppercase tracking-wider text-slate-500">Check Digit</div>
+                <div class="font-mono font-bold ${isValid ? 'text-emerald-400' : 'text-rose-400'}">Pos 16: ${checkChar}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (std.id === 'ean13' || std.id === 'upca') {
+        // Generate deterministic crisp SVG barcode bars
+        let barsSvg = '';
+        let x = 14;
+        const barH = 74;
+        const guardH = 82;
+        const addBar = (w, h = barH) => {
+          barsSvg += `<rect x="${x}" y="8" width="${w}" height="${h}" fill="#0f172a" />`;
+          x += w;
+        };
+        const addSpace = (w) => {
+          x += w;
+        };
+
+        // Start guard
+        addBar(2, guardH); addSpace(2); addBar(2, guardH); addSpace(2);
+        const mid = Math.floor(std.length / 2);
+        for (let i = 0; i < std.length; i++) {
+          if (i === mid) {
+            addSpace(2); addBar(2, guardH); addSpace(2); addBar(2, guardH); addSpace(2);
+          }
+          const d = parseInt(padded[i], 10) || 0;
+          const w1 = ((d % 3) + 1) * 1.4;
+          const w2 = (((d + 1) % 3) + 1) * 1.4;
+          const s1 = (((d + 2) % 2) + 1) * 1.4;
+          const s2 = ((d % 2) + 1) * 1.4;
+          addBar(w1); addSpace(s1); addBar(w2); addSpace(s2);
+        }
+        // End guard
+        addBar(2, guardH); addSpace(2); addBar(2, guardH);
+
+        const totalW = Math.ceil(x + 14);
+        const bodyPart = padded.slice(0, std.length - 1);
+        container.innerHTML = `
+          <div class="w-full max-w-sm bg-white border-2 border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col items-center">
+            <div class="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">${std.name} Retail Barcode</div>
+            <svg viewBox="0 0 ${totalW} 96" class="w-full h-24" aria-label="Barcode preview">
+              ${barsSvg}
+            </svg>
+            <div class="font-mono text-base sm:text-lg tracking-[0.22em] font-bold text-slate-900 mt-1 flex items-center">
+              <span>${bodyPart}</span><span class="px-1.5 py-0.5 rounded-md ml-0.5 ${
+                isValid ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-rose-100 text-rose-800 border border-rose-300'
+              }">${checkChar}</span>
+            </div>
+          </div>
+        `;
+      } else {
+        // ISBN-10 Book Spine / ID Label
+        const body = `${padded.slice(0, 1)}-${padded.slice(1, 5)}-${padded.slice(5, 9)}-`;
+        container.innerHTML = `
+          <div class="w-full max-w-sm bg-amber-50/70 border-2 border-amber-200/80 rounded-2xl p-5 shadow-xs flex flex-col justify-between gap-4">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-bold uppercase tracking-widest text-amber-800 bg-amber-200/60 px-2.5 py-1 rounded-md">Library Book ID</span>
+              <span class="text-xs font-mono font-semibold text-amber-900/70">MOD-11</span>
+            </div>
+            <div class="bg-white border border-amber-200 rounded-xl px-4 py-3 text-center">
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1">ISBN-10 Identifier</div>
+              <div class="font-mono text-xl font-bold tracking-wider text-slate-900">
+                ${body}<span class="px-1.5 py-0.5 rounded-md ${
+                  isValid ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-rose-100 text-rose-800 border border-rose-300'
+                }">${checkChar}</span>
+              </div>
+            </div>
+            <div class="text-[11px] text-amber-900/70 text-center">
+              Check digit <span class="font-mono font-bold">${checkChar}</span> ${checkChar === 'X' ? 'represents the value 10.' : 'validates all 9 preceding digits.'}
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function renderVerdictBanner(std, clean, evalRes, expectedCheck) {
+      const banner = document.getElementById('verdict-banner');
+      if (clean.length < std.length) {
+        banner.className = 'rounded-2xl p-4 sm:p-5 border border-amber-200 bg-amber-50 flex flex-col sm:flex-row sm:items-center justify-between gap-4';
+        banner.innerHTML = `
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center font-bold shrink-0">!</div>
+            <div>
+              <div class="text-sm sm:text-base font-bold text-amber-900">INCOMPLETE NUMBER (${clean.length} / ${std.length} characters)</div>
+              <div class="text-xs sm:text-sm text-amber-800">
+                ${
+                  clean.length === std.length - 1
+                    ? `Base digits complete! Calculated check digit is <strong class="font-mono text-base">${expectedCheck}</strong>.`
+                    : `Enter ${std.length} characters to verify, or ${std.length - 1} base digits to calculate the check digit.`
+                }
+              </div>
+            </div>
+          </div>
+          <button onclick="handleFixCheckDigit()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white transition-all shrink-0">
+            ${clean.length === std.length - 1 ? `Append Check Digit (${expectedCheck})` : 'Auto-Complete Valid Number'}
+          </button>
+        `;
+        return;
+      }
+
+      if (evalRes.isValid) {
+        banner.className = 'rounded-2xl p-4 sm:p-5 border border-emerald-200 bg-emerald-50 flex flex-col sm:flex-row sm:items-center justify-between gap-4';
+        banner.innerHTML = `
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+            </div>
+            <div>
+              <div class="text-sm sm:text-base font-extrabold text-emerald-900">VALID ${std.name.toUpperCase()} NUMBER</div>
+              <div class="text-xs sm:text-sm text-emerald-800">
+                Check digit <span class="font-mono font-bold">${clean[std.length - 1]}</span> matches! Total weighted sum (${evalRes.sum}) is divisible by ${evalRes.mod}.
+              </div>
+            </div>
+          </div>
+          <span class="text-xs font-mono font-bold px-3 py-1.5 rounded-full bg-emerald-600 text-white self-start sm:self-center">
+            ${evalRes.sum} mod ${evalRes.mod} = 0
+          </span>
+        `;
+      } else {
+        banner.className = 'rounded-2xl p-4 sm:p-5 border border-rose-200 bg-rose-50 flex flex-col sm:flex-row sm:items-center justify-between gap-4';
+        banner.innerHTML = `
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </div>
+            <div>
+              <div class="text-sm sm:text-base font-extrabold text-rose-900">INVALID CHECK DIGIT</div>
+              <div class="text-xs sm:text-sm text-rose-800">
+                Entered check digit is <span class="font-mono font-bold">${clean[std.length - 1]}</span>, but expected <span class="font-mono font-bold">${expectedCheck}</span> (sum ${evalRes.sum} mod ${evalRes.mod} = ${evalRes.rem}).
+              </div>
+            </div>
+          </div>
+          <button onclick="handleFixCheckDigit()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white transition-all shrink-0 shadow-sm">
+            Fix Check Digit → ${expectedCheck}
+          </button>
+        `;
+      }
+    }
+
+    function renderMathVisualizer(std, clean, evalRes, expectedCheck) {
+      const tilesEl = document.getElementById('math-tiles-container');
+      const summaryEl = document.getElementById('math-summary-box');
+
+      if (!clean.length) {
+        tilesEl.innerHTML = `<div class="text-sm text-slate-400 py-4">Type digits above to see the step-by-step calculation.</div>`;
+        summaryEl.innerHTML = '';
+        return;
+      }
+
+      tilesEl.innerHTML = evalRes.steps
+        .map((st) => {
+          const isCheck = st.isCheck;
+          return `
+            <div class="min-w-[68px] flex-1 rounded-xl border p-2.5 text-center flex flex-col justify-between ${
+              isCheck
+                ? evalRes.isValid
+                  ? 'border-emerald-300 bg-emerald-50/70'
+                  : 'border-rose-300 bg-rose-50/70'
+                : 'border-slate-200 bg-white'
+            }">
+              <div class="text-[10px] font-semibold text-slate-400">
+                ${isCheck ? 'CHECK' : `#${st.index + 1}`}
+              </div>
+              <div class="font-mono text-lg font-extrabold my-1 ${
+                isCheck ? (evalRes.isValid ? 'text-emerald-700' : 'text-rose-700') : 'text-slate-900'
+              }">${st.char}</div>
+              <div class="text-[10px] font-mono px-1 py-0.5 rounded bg-slate-100 text-slate-600 truncate" title="${st.opText}">
+                ${st.opText}
+              </div>
+              <div class="mt-1.5 pt-1 border-t border-slate-100 font-mono text-xs font-bold text-indigo-700">
+                +${st.contrib}
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      summaryEl.innerHTML = `
+        <div>
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Weighted Sum</div>
+          <div class="font-mono text-xl font-extrabold text-slate-900 mt-0.5">${evalRes.sum}</div>
+          <div class="text-xs text-slate-500">Sum of all ${evalRes.steps.length} contributions</div>
+        </div>
+        <div>
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Modulo Remainder</div>
+          <div class="font-mono text-xl font-extrabold mt-0.5 ${evalRes.rem === 0 && clean.length === std.length ? 'text-emerald-600' : 'text-rose-600'}">
+            ${evalRes.sum} mod ${evalRes.mod} = ${evalRes.rem}
+          </div>
+          <div class="text-xs text-slate-500">Must equal 0 for a valid number</div>
+        </div>
+        <div>
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Check Digit Formula</div>
+          <div class="font-mono text-sm font-bold text-indigo-700 mt-1">
+            (${evalRes.mod} − (baseSum mod ${evalRes.mod})) mod ${evalRes.mod}
+          </div>
+          <div class="text-xs text-slate-500 mt-0.5">
+            ${expectedCheck !== null ? `Expected final char: <strong class="font-mono text-slate-800">${expectedCheck}</strong>` : 'Enter more digits to compute'}
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * =========================================================================
+     * 6. TAB 2: MISTAKE SIMULATOR & REPORT
+     * =========================================================================
+     */
+    function syncSimulatorView() {
+      const std = STANDARDS[state.standardId];
+      let clean = sanitizeInput(state.rawInput, std);
+      const evalRes = std.evaluate(clean);
+
+      const autoFixBtn = document.getElementById('sim-autofix-btn');
+      if (!evalRes.isValid) {
+        autoFixBtn.classList.remove('hidden');
+      } else {
+        autoFixBtn.classList.add('hidden');
+      }
+
+      document.getElementById('sim-standard-select').value = state.standardId;
+      document.getElementById('sim-base-display').textContent = std.format(clean);
+
+      // Reset playground to current base
+      state.playgroundMutated = clean;
+      state.playgroundChangedIndices = [];
+      state.playgroundActionDesc = '';
+      state.pickerIndex = null;
+      state.jumpSwapMode = false;
+      state.jumpSwapFirstIndex = null;
+      document.getElementById('digit-picker-panel').classList.add('hidden');
+      document.getElementById('jump-swap-banner').classList.add('hidden');
+      updateJumpSwapButtonUI();
+
+      renderPlayground();
+      runExhaustiveSimulation();
+    }
+
+    function renderPlayground() {
+      const std = STANDARDS[state.standardId];
+      const orig = sanitizeInput(state.rawInput, std);
+      const mut = state.playgroundMutated;
+      const tilesEl = document.getElementById('playground-tiles');
+
+      let html = '';
+      for (let i = 0; i < mut.length; i++) {
+        const ch = mut[i];
+        const isChanged = state.playgroundChangedIndices.includes(i);
+        const isJumpFirst = state.jumpSwapMode && state.jumpSwapFirstIndex === i;
+        const isPickerOpen = state.pickerIndex === i;
+
+        html += `
+          <button
+            onclick="handlePlaygroundTileClick(${i})"
+            class="min-w-[44px] sm:min-w-[50px] h-14 sm:h-16 rounded-xl border-2 flex flex-col items-center justify-center transition-all shrink-0 ${
+              isJumpFirst
+                ? 'border-indigo-600 bg-indigo-100 ring-4 ring-indigo-500/20'
+                : isPickerOpen
+                ? 'border-indigo-500 bg-indigo-50'
+                : isChanged
+                ? 'border-amber-500 bg-amber-50 text-amber-900 shadow-xs'
+                : i === std.length - 1
+                ? 'border-slate-300 bg-slate-100 hover:border-indigo-400'
+                : 'border-slate-200 bg-white hover:border-indigo-400 hover:bg-indigo-50/40'
+            }"
+            title="Click to edit position ${i + 1}"
+          >
+            <span class="text-[9px] font-semibold text-slate-400 leading-none mb-1">${i + 1}</span>
+            <span class="font-mono text-lg sm:text-xl font-extrabold leading-none">${ch}</span>
+          </button>
+        `;
+
+        // Adjacent swap button between tiles
+        if (i < mut.length - 1) {
+          html += `
+            <button
+              onclick="handleAdjacentSwap(${i})"
+              class="w-7 h-7 rounded-full border border-slate-200 bg-slate-50 hover:bg-indigo-600 hover:text-white hover:border-indigo-600 text-slate-500 flex items-center justify-center text-xs font-bold transition-all shrink-0"
+              title="Swap positions ${i + 1} and ${i + 2}"
+            >⇄</button>
+          `;
+        }
+      }
+      tilesEl.innerHTML = html;
+
+      // Render Playground Verdict
+      const verdictEl = document.getElementById('playground-verdict');
+      if (mut === orig) {
+        verdictEl.className = 'rounded-xl p-4 border border-slate-200 bg-slate-50 text-xs sm:text-sm text-slate-600';
+        verdictEl.innerHTML = `<strong>No mistake introduced yet.</strong> Click any digit tile or a <span class="font-mono font-bold text-indigo-600">⇄</span> swap button above to test if ${std.name} catches the error.`;
+        return;
+      }
+
+      const evalMut = std.evaluate(mut);
+      const slipped = evalMut.isValid;
+      const origEval = std.evaluate(orig);
+
+      if (slipped) {
+        // Determine reason
+        let reason = `The mutated number still has sum ${evalMut.sum} mod ${evalMut.mod} = 0.`;
+        if (state.playgroundChangedIndices.length === 2) {
+          const [p1, p2] = state.playgroundChangedIndices.sort((a, b) => a - b);
+          if (p2 - p1 === 1 && mut[p1] === orig[p2] && mut[p2] === orig[p1]) {
+            reason = explainBlindSpot(std.id, 'adjacent', [p1, p2], orig, mut);
+          } else if (p2 - p1 === 2 && mut[p1] === orig[p2] && mut[p2] === orig[p1]) {
+            reason = explainBlindSpot(std.id, 'jump', [p1, p2], orig, mut);
+          } else {
+            reason = explainBlindSpot(std.id, 'double', [p1, p2], orig, mut);
+          }
+        }
+        verdictEl.className = 'rounded-xl p-4 border border-rose-300 bg-rose-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+        verdictEl.innerHTML = `
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-rose-600 text-white">SLIPPED THROUGH!</span>
+              <span class="text-xs font-semibold text-rose-900">${state.playgroundActionDesc}</span>
+            </div>
+            <p class="text-xs sm:text-sm text-rose-800 mt-1.5">${reason}</p>
+          </div>
+          <div class="font-mono text-xs bg-white/80 border border-rose-200 px-3 py-2 rounded-lg text-rose-900 shrink-0">
+            Orig sum: ${origEval.sum} → Mut sum: ${evalMut.sum} (mod ${evalMut.mod} = 0)
+          </div>
+        `;
+      } else {
+        verdictEl.className = 'rounded-xl p-4 border border-emerald-300 bg-emerald-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+        verdictEl.innerHTML = `
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-600 text-white">CAUGHT!</span>
+              <span class="text-xs font-semibold text-emerald-900">${state.playgroundActionDesc}</span>
+            </div>
+            <p class="text-xs sm:text-sm text-emerald-800 mt-1.5">
+              The check digit detected this mistake! Weighted sum changed to <strong>${evalMut.sum}</strong>, leaving remainder <strong>${evalMut.rem}</strong> (≠ 0) modulo ${evalMut.mod}.
+            </p>
+          </div>
+          <div class="font-mono text-xs bg-white/80 border border-emerald-200 px-3 py-2 rounded-lg text-emerald-900 shrink-0">
+            ${evalMut.sum} mod ${evalMut.mod} = ${evalMut.rem}
+          </div>
+        `;
+      }
+    }
+
+    function handlePlaygroundTileClick(index) {
+      const std = STANDARDS[state.standardId];
+      if (state.jumpSwapMode) {
+        if (state.jumpSwapFirstIndex === null) {
+          state.jumpSwapFirstIndex = index;
+          document.getElementById('jump-swap-instruction').textContent = `Selected position #${index + 1}. Now click a second digit tile to swap with it.`;
+          renderPlayground();
+        } else if (state.jumpSwapFirstIndex === index) {
+          state.jumpSwapFirstIndex = null;
+          document.getElementById('jump-swap-instruction').textContent = 'Jump Swap Mode active: Click the first digit tile you want to swap.';
+          renderPlayground();
+        } else {
+          const i = state.jumpSwapFirstIndex;
+          const j = index;
+          const orig = sanitizeInput(state.rawInput, std);
+          const arr = orig.split('');
+          // Prevent moving 'X' out of last position in ISBN-10
+          if (std.id === 'isbn10' && (arr[i] === 'X' || arr[j] === 'X')) {
+            // Still allow if user wants, or just swap digits
+          }
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+          state.playgroundMutated = arr.join('');
+          state.playgroundChangedIndices = [i, j];
+          state.playgroundActionDesc = `Swapped positions #${i + 1} and #${j + 1} (${orig[i]} ↔ ${orig[j]})`;
+          state.jumpSwapMode = false;
+          state.jumpSwapFirstIndex = null;
+          document.getElementById('jump-swap-banner').classList.add('hidden');
+          updateJumpSwapButtonUI();
+          renderPlayground();
+        }
+        return;
+      }
+
+      // Normal mode: open digit picker
+      state.pickerIndex = index;
+      const panel = document.getElementById('digit-picker-panel');
+      panel.classList.remove('hidden');
+      document.getElementById('picker-pos-label').textContent = `#${index + 1}`;
+      const chars = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+      if (std.allowXLast && index === std.length - 1) chars.push('X');
+
+      const currentChar = state.playgroundMutated[index];
+      document.getElementById('picker-buttons').innerHTML = chars
+        .map(
+          (c) => `
+          <button
+            onclick="applyPlaygroundDigit(${index}, '${c}')"
+            class="w-9 h-9 rounded-lg font-mono text-sm font-bold border transition-all ${
+              c === currentChar
+                ? 'bg-indigo-600 text-white border-indigo-600'
+                : 'bg-white text-slate-800 border-slate-200 hover:border-indigo-400 hover:bg-indigo-50'
+            }"
+          >${c}</button>
+        `
+        )
+        .join('');
+      renderPlayground();
+    }
+
+    function applyPlaygroundDigit(index, newChar) {
+      const std = STANDARDS[state.standardId];
+      const orig = sanitizeInput(state.rawInput, std);
+      const arr = state.playgroundMutated.split('');
+      arr[index] = newChar;
+      state.playgroundMutated = arr.join('');
+      // Recompute all changed indices vs orig
+      const changed = [];
+      for (let i = 0; i < orig.length; i++) {
+        if (orig[i] !== state.playgroundMutated[i]) changed.push(i);
+      }
+      state.playgroundChangedIndices = changed;
+      state.playgroundActionDesc =
+        changed.length === 1
+          ? `Single-digit typo at #${index + 1} (${orig[index]} → ${newChar})`
+          : `Modified ${changed.length} positions`;
+      closeDigitPicker();
+      renderPlayground();
+    }
+
+    function closeDigitPicker() {
+      state.pickerIndex = null;
+      document.getElementById('digit-picker-panel').classList.add('hidden');
+    }
+
+    function handleAdjacentSwap(i) {
+      const std = STANDARDS[state.standardId];
+      const orig = sanitizeInput(state.rawInput, std);
+      const arr = orig.split('');
+      [arr[i], arr[i + 1]] = [arr[i + 1], arr[i]];
+      state.playgroundMutated = arr.join('');
+      state.playgroundChangedIndices = orig[i] === orig[i + 1] ? [] : [i, i + 1];
+      state.playgroundActionDesc = `Adjacent swap at #${i + 1} & #${i + 2} (${orig[i]}${orig[i + 1]} → ${orig[i + 1]}${orig[i]})`;
+      closeDigitPicker();
+      renderPlayground();
+    }
+
+    function toggleJumpSwapMode() {
+      state.jumpSwapMode = !state.jumpSwapMode;
+      state.jumpSwapFirstIndex = null;
+      closeDigitPicker();
+      const banner = document.getElementById('jump-swap-banner');
+      if (state.jumpSwapMode) {
+        banner.classList.remove('hidden');
+        document.getElementById('jump-swap-instruction').textContent = 'Jump Swap Mode active: Click the first digit tile you want to swap.';
+      } else {
+        banner.classList.add('hidden');
+      }
+      updateJumpSwapButtonUI();
+      renderPlayground();
+    }
+
+    function updateJumpSwapButtonUI() {
+      const btn = document.getElementById('jump-swap-toggle');
+      if (state.jumpSwapMode) {
+        btn.className = 'px-3.5 py-2 rounded-xl text-xs font-semibold border border-indigo-600 bg-indigo-600 text-white transition-all';
+      } else {
+        btn.className = 'px-3.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition-all';
+      }
+    }
+
+    function resetPlayground() {
+      const std = STANDARDS[state.standardId];
+      state.playgroundMutated = sanitizeInput(state.rawInput, std);
+      state.playgroundChangedIndices = [];
+      state.playgroundActionDesc = '';
+      closeDigitPicker();
+      renderPlayground();
+    }
+
+    /**
+     * =========================================================================
+     * 7. AUTOMATED EXHAUSTIVE SIMULATION ENGINE
+     * =========================================================================
+     */
+    function simulateMistakesForNumber(std, validStr) {
+      const results = [];
+      const len = std.length;
+
+      // 1. Single-Digit Typos
+      for (let i = 0; i < len; i++) {
+        const origChar = validStr[i];
+        const candidates = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+        if (std.allowXLast && i === len - 1) candidates.push('X');
+        for (const c of candidates) {
+          if (c === origChar) continue;
+          const mut = validStr.slice(0, i) + c + validStr.slice(i + 1);
+          const slipped = std.evaluate(mut).isValid;
+          results.push({
+            category: 'single',
+            categoryLabel: 'Single-Digit Typo',
+            positions: [i],
+            posText: `#${i + 1}`,
+            mutated: mut,
+            slipped,
+            note: slipped
+              ? explainBlindSpot(std.id, 'single', [i], validStr, mut)
+              : `Check digit caught ${origChar}→${c} at #${i + 1}.`,
+          });
+        }
+      }
+
+      // 2. Adjacent Swaps (i, i+1)
+      for (let i = 0; i < len - 1; i++) {
+        if (validStr[i] === validStr[i + 1]) continue;
+        if (std.allowXLast && (validStr[i] === 'X' || validStr[i + 1] === 'X')) continue;
+        const mut = validStr.slice(0, i) + validStr[i + 1] + validStr[i] + validStr.slice(i + 2);
+        const slipped = std.evaluate(mut).isValid;
+        results.push({
+          category: 'adjacent',
+          categoryLabel: 'Adjacent Swap',
+          positions: [i, i + 1],
+          posText: `#${i + 1}↔#${i + 2}`,
+          mutated: mut,
+          slipped,
+          note: slipped
+            ? explainBlindSpot(std.id, 'adjacent', [i, i + 1], validStr, mut)
+            : `Caught swap ${validStr[i]}${validStr[i + 1]}→${validStr[i + 1]}${validStr[i]}.`,
+        });
+      }
+
+      // 3. Jump Swaps (2 apart: i, i+2)
+      for (let i = 0; i < len - 2; i++) {
+        if (validStr[i] === validStr[i + 2]) continue;
+        if (std.allowXLast && (validStr[i] === 'X' || validStr[i + 2] === 'X')) continue;
+        const arr = validStr.split('');
+        [arr[i], arr[i + 2]] = [arr[i + 2], arr[i]];
+        const mut = arr.join('');
+        const slipped = std.evaluate(mut).isValid;
+        results.push({
+          category: 'jump',
+          categoryLabel: 'Jump Swap (2 apart)',
+          positions: [i, i + 2],
+          posText: `#${i + 1}↔#${i + 3}`,
+          mutated: mut,
+          slipped,
+          note: slipped
+            ? explainBlindSpot(std.id, 'jump', [i, i + 2], validStr, mut)
+            : `Caught jump swap ${validStr[i]}↔${validStr[i + 2]} (different weights).`,
+        });
+      }
+
+      // 4. Deterministic Double-Digit Typos (50 sampled, including twin errors if present)
+      const doubleSeen = new Set();
+      let doubleCount = 0;
+
+      // First check twin errors (aa -> bb) if present
+      for (let i = 0; i < len - 1 && doubleCount < 15; i++) {
+        if (validStr[i] === validStr[i + 1] && validStr[i] !== 'X') {
+          const origD = parseInt(validStr[i], 10);
+          for (let d = 0; d <= 9 && doubleCount < 15; d++) {
+            if (d === origD) continue;
+            const arr = validStr.split('');
+            arr[i] = String(d);
+            arr[i + 1] = String(d);
+            const mut = arr.join('');
+            if (doubleSeen.has(mut)) continue;
+            doubleSeen.add(mut);
+            doubleCount++;
+            const slipped = std.evaluate(mut).isValid;
+            results.push({
+              category: 'double',
+              categoryLabel: 'Double-Digit Typo',
+              positions: [i, i + 1],
+              posText: `#${i + 1}, #${i + 2}`,
+              mutated: mut,
+              slipped,
+              note: slipped
+                ? explainBlindSpot(std.id, 'double', [i, i + 1], validStr, mut)
+                : `Caught twin error ${origD}${origD}→${d}${d}.`,
+            });
+          }
+        }
+      }
+
+      // Fill remaining up to 50 with deterministic pairs
+      let seed = 17;
+      while (doubleCount < 50) {
+        seed = (seed * 31 + 7) % 997;
+        const p1 = seed % (len - 1);
+        const p2 = (p1 + 1 + (seed % (len - 2))) % len;
+        if (p1 === p2) continue;
+        const [a, b] = p1 < p2 ? [p1, p2] : [p2, p1];
+        if (std.allowXLast && (validStr[a] === 'X' || validStr[b] === 'X')) continue;
+        const d1 = String((parseInt(validStr[a], 10) + 1 + (seed % 8)) % 10);
+        const d2 = String((parseInt(validStr[b], 10) + 1 + ((seed >> 2) % 8)) % 10);
+        const arr = validStr.split('');
+        arr[a] = d1;
+        arr[b] = d2;
+        const mut = arr.join('');
+        if (doubleSeen.has(mut)) continue;
+        doubleSeen.add(mut);
+        doubleCount++;
+        const slipped = std.evaluate(mut).isValid;
+        results.push({
+          category: 'double',
+          categoryLabel: 'Double-Digit Typo',
+          positions: [a, b],
+          posText: `#${a + 1}, #${b + 1}`,
+          mutated: mut,
+          slipped,
+          note: slipped
+            ? explainBlindSpot(std.id, 'double', [a, b], validStr, mut)
+            : `Caught 2-digit typo at #${a + 1} & #${b + 1}.`,
+        });
+      }
+
+      return results;
+    }
+
+    function runExhaustiveSimulation() {
+      const std = STANDARDS[state.standardId];
+      const clean = sanitizeInput(state.rawInput, std);
+      if (clean.length !== std.length || !std.evaluate(clean).isValid) {
+        document.getElementById('sim-metrics-grid').innerHTML = `
+          <div class="col-span-full bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-900">
+            Please use a valid ${std.name} number to run the exhaustive mistake simulation. Click <strong>Auto-Fix Check Digit</strong> above.
+          </div>
+        `;
+        return;
+      }
+
+      const results = simulateMistakesForNumber(std, clean);
+      state.simResults = results;
+
+      // Aggregate metrics
+      const total = results.length;
+      const slippedCount = results.filter((r) => r.slipped).length;
+      const caughtCount = total - slippedCount;
+      const caughtPct = total ? ((caughtCount / total) * 100).toFixed(1) : '0.0';
+      const slippedPct = total ? ((slippedCount / total) * 100).toFixed(1) : '0.0';
+
+      const cats = [
+        { key: 'single', label: 'Single-Digit Typos' },
+        { key: 'adjacent', label: 'Adjacent Swaps' },
+        { key: 'jump', label: 'Jump Swaps (2 apart)' },
+        { key: 'double', label: 'Double-Digit Typos' },
+      ];
+
+      let weakest = { label: 'None (100% Caught)', rate: 101 };
+      const catStats = cats.map((c) => {
+        const items = results.filter((r) => r.category === c.key);
+        const sl = items.filter((r) => r.slipped).length;
+        const ct = items.length - sl;
+        const ctPct = items.length ? (ct / items.length) * 100 : 100;
+        if (items.length > 0 && ctPct < weakest.rate) {
+          weakest = { label: c.label, rate: ctPct };
+        }
+        return { ...c, total: items.length, caught: ct, slipped: sl, caughtPct: ctPct };
+      });
+
+      // Render Metrics Cards
+      document.getElementById('sim-metrics-grid').innerHTML = `
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Simulated</div>
+          <div class="font-mono text-2xl font-extrabold text-slate-900 mt-1">${total}</div>
+          <div class="text-xs text-slate-500 mt-0.5">Across 4 mistake types</div>
+        </div>
+        <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Caught</div>
+          <div class="font-mono text-2xl font-extrabold text-emerald-700 mt-1">${caughtCount} <span class="text-sm font-semibold">(${caughtPct}%)</span></div>
+          <div class="text-xs text-emerald-700/80 mt-0.5">Detected by check digit</div>
+        </div>
+        <div class="bg-rose-50/70 border border-rose-200 rounded-xl p-4">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-rose-700">Slipped Through</div>
+          <div class="font-mono text-2xl font-extrabold text-rose-700 mt-1">${slippedCount} <span class="text-sm font-semibold">(${slippedPct}%)</span></div>
+          <div class="text-xs text-rose-700/80 mt-0.5">Undetected blind spots</div>
+        </div>
+        <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-4">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-amber-800">Weakest Category</div>
+          <div class="text-sm sm:text-base font-extrabold text-amber-900 mt-1.5 leading-tight">${weakest.label}</div>
+          <div class="text-xs text-amber-800/80 mt-0.5">${weakest.rate <= 100 ? `${weakest.rate.toFixed(1)}% caught` : 'Perfect score'}</div>
+        </div>
+      `;
+
+      // Update badge count
+      document.getElementById('slipped-badge-count').textContent = slippedCount;
+
+      // Render Category Breakdown Bars
+      document.getElementById('sim-category-bars').innerHTML = catStats
+        .map((cs) => {
+          const slPct = cs.total ? 100 - cs.caughtPct : 0;
+          return `
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-semibold text-slate-800">${cs.label}</span>
+                <span class="font-mono text-slate-600">
+                  <strong class="text-emerald-700">${cs.caught}</strong> caught (${cs.caughtPct.toFixed(1)}%) ·
+                  <strong class="text-rose-600">${cs.slipped}</strong> slipped (${slPct.toFixed(1)}%)
+                </span>
+              </div>
+              <div class="w-full h-3 bg-slate-200 rounded-full overflow-hidden flex">
+                <div class="bg-emerald-500 h-full transition-all duration-500" style="width: ${cs.caughtPct}%"></div>
+                <div class="bg-rose-500 h-full transition-all duration-500" style="width: ${slPct}%"></div>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      renderSimulationTable();
+    }
+
+    function setSimStatusFilter(filter) {
+      state.simStatusFilter = filter;
+      const pills = {
+        all: document.getElementById('filter-pill-all'),
+        slipped: document.getElementById('filter-pill-slipped'),
+        caught: document.getElementById('filter-pill-caught'),
+      };
+      pills.all.className = `px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+        filter === 'all' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+      }`;
+      pills.slipped.className = `px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+        filter === 'slipped' ? 'bg-rose-600 text-white shadow-sm' : 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100'
+      }`;
+      pills.caught.className = `px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+        filter === 'caught' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
+      }`;
+      renderSimulationTable();
+    }
+
+    function formatHighlightedMutation(orig, mut, positions) {
+      let out = '';
+      for (let i = 0; i < mut.length; i++) {
+        if (positions.includes(i)) {
+          out += `<span class="px-0.5 rounded bg-amber-200 text-amber-950 font-bold">${mut[i]}</span>`;
+        } else {
+          out += mut[i];
+        }
+      }
+      return out;
+    }
+
+    function renderSimulationTable() {
+      const std = STANDARDS[state.standardId];
+      const orig = sanitizeInput(state.rawInput, std);
+      const catFilter = document.getElementById('sim-category-filter').value;
+
+      const filtered = state.simResults.filter((r) => {
+        if (state.simStatusFilter === 'slipped' && !r.slipped) return false;
+        if (state.simStatusFilter === 'caught' && r.slipped) return false;
+        if (catFilter !== 'all' && r.category !== catFilter) return false;
+        return true;
+      });
+
+      const tbody = document.getElementById('sim-results-tbody');
+      if (!filtered.length) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="py-8 text-center text-slate-400 text-sm">
+              No mistakes match the current filter. ${state.simStatusFilter === 'slipped' ? 'Great news—no blind spots in this view!' : ''}
+            </td>
+          </tr>
+        `;
+      } else {
+        tbody.innerHTML = filtered
+          .map((r) => {
+            const origIdx = state.simResults.indexOf(r);
+            return `
+              <tr class="hover:bg-slate-50/80 transition-colors">
+                <td class="py-2.5 px-4 font-semibold text-slate-800 whitespace-nowrap">${r.categoryLabel}</td>
+                <td class="py-2.5 px-3 font-mono text-xs text-slate-500 whitespace-nowrap">${r.posText}</td>
+                <td class="py-2.5 px-4 font-mono text-xs sm:text-sm tracking-wider text-slate-800 whitespace-nowrap">
+                  ${formatHighlightedMutation(orig, r.mutated, r.positions)}
+                </td>
+                <td class="py-2.5 px-3 whitespace-nowrap">
+                  ${
+                    r.slipped
+                      ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700 border border-rose-200">SLIPPED THROUGH</span>'
+                      : '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">CAUGHT</span>'
+                  }
+                </td>
+                <td class="py-2.5 px-4 text-xs text-slate-600 max-w-xs">${r.note}</td>
+                <td class="py-2.5 px-4 text-right whitespace-nowrap">
+                  <button onclick="openInspectModal(${origIdx})" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition-all">
+                    Inspect Math
+                  </button>
+                </td>
+              </tr>
+            `;
+          })
+          .join('');
+      }
+
+      document.getElementById('sim-table-footer').textContent = `Showing ${filtered.length} of ${state.simResults.length} simulated mistakes`;
+    }
+
+    /**
+     * =========================================================================
+     * 8. INSPECT MATH MODAL
+     * =========================================================================
+     */
+    function openInspectModal(resultIndex) {
+      const std = STANDARDS[state.standardId];
+      const orig = sanitizeInput(state.rawInput, std);
+      const item = state.simResults[resultIndex];
+      if (!item) return;
+
+      const origEval = std.evaluate(orig);
+      const mutEval = std.evaluate(item.mutated);
+
+      document.getElementById('modal-title').textContent = `${item.categoryLabel} (${item.posText}) — ${item.slipped ? 'SLIPPED THROUGH' : 'CAUGHT'}`;
+      document.getElementById('modal-subtitle').textContent = item.note;
+
+      const renderRowStrip = (label, evalObj, highlightPositions, isMutated) => `
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">${label}</span>
+            <span class="font-mono text-xs font-bold px-2.5 py-0.5 rounded-full ${
+              evalObj.isValid ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+            }">
+              Sum = ${evalObj.sum} | ${evalObj.sum} mod ${evalObj.mod} = ${evalObj.rem}
+            </span>
+          </div>
+          <div class="flex gap-1.5 overflow-x-auto pb-2 custom-scroll">
+            ${evalObj.steps
+              .map((st) => {
+                const changed = highlightPositions.includes(st.index);
+                return `
+                  <div class="min-w-[56px] flex-1 rounded-lg border p-2 text-center ${
+                    changed
+                      ? isMutated
+                        ? 'border-amber-500 bg-amber-50 ring-2 ring-amber-400/30'
+                        : 'border-indigo-300 bg-indigo-50/70'
+                      : 'border-slate-200 bg-white'
+                  }">
+                    <div class="text-[9px] text-slate-400">#${st.index + 1}</div>
+                    <div class="font-mono text-base font-extrabold text-slate-900">${st.char}</div>
+                    <div class="text-[9px] font-mono text-slate-500">${st.opText}</div>
+                    <div class="font-mono text-xs font-bold mt-1 ${changed ? 'text-amber-800' : 'text-indigo-700'}">+${st.contrib}</div>
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+        </div>
+      `;
+
+      document.getElementById('modal-body').innerHTML = `
+        <div class="p-3.5 rounded-xl border ${
+          item.slipped ? 'bg-rose-50 border-rose-200 text-rose-900' : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+        } text-xs sm:text-sm">
+          <strong>${item.slipped ? 'Why it slipped through:' : 'Why it was caught:'}</strong> ${item.note}
+        </div>
+        ${renderRowStrip('Original Valid Number', origEval, item.positions, false)}
+        ${renderRowStrip('Mutated Number', mutEval, item.positions, true)}
+      `;
+
+      const modal = document.getElementById('inspect-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeInspectModal() {
+      const modal = document.getElementById('inspect-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    /**
+     * =========================================================================
+     * 9. TAB 3: CROSS-STANDARD BENCHMARK
+     * =========================================================================
+     */
+    function runCrossStandardBenchmark() {
+      state.benchmarkDone = true;
+      const NUM_TRIALS = 100;
+      const rows = [];
+
+      Object.values(STANDARDS).forEach((std) => {
+        const stats = {
+          single: { caught: 0, total: 0 },
+          adjacent: { caught: 0, total: 0 },
+          jump: { caught: 0, total: 0 },
+          double: { caught: 0, total: 0 },
+        };
+
+        for (let t = 0; t < NUM_TRIALS; t++) {
+          const valid = generateRandomValid(std);
+          const len = std.length;
+
+          // Single-digit (sample 10 per number for speed -> 1000 total)
+          for (let k = 0; k < 10; k++) {
+            const pos = Math.floor(Math.random() * len);
+            const origC = valid[pos];
+            let newC = String(Math.floor(Math.random() * 10));
+            if (newC === origC) newC = String((parseInt(newC, 10) + 1) % 10);
+            const mut = valid.slice(0, pos) + newC + valid.slice(pos + 1);
+            stats.single.total++;
+            if (!std.evaluate(mut).isValid) stats.single.caught++;
+          }
+
+          // All adjacent swaps
+          for (let i = 0; i < len - 1; i++) {
+            if (valid[i] === valid[i + 1]) continue;
+            if (std.allowXLast && (valid[i] === 'X' || valid[i + 1] === 'X')) continue;
+            const mut = valid.slice(0, i) + valid[i + 1] + valid[i] + valid.slice(i + 2);
+            stats.adjacent.total++;
+            if (!std.evaluate(mut).isValid) stats.adjacent.caught++;
+          }
+
+          // All jump swaps (2 apart)
+          for (let i = 0; i < len - 2; i++) {
+            if (valid[i] === valid[i + 2]) continue;
+            if (std.allowXLast && (valid[i] === 'X' || valid[i + 2] === 'X')) continue;
+            const arr = valid.split('');
+            [arr[i], arr[i + 2]] = [arr[i + 2], arr[i]];
+            stats.jump.total++;
+            if (!std.evaluate(arr.join('')).isValid) stats.jump.caught++;
+          }
+
+          // Random double-digit errors (10 per number -> 1000 total)
+          for (let k = 0; k < 10; k++) {
+            const p1 = Math.floor(Math.random() * (len - 1));
+            let p2 = Math.floor(Math.random() * (len - 1));
+            if (p2 === p1) p2 = (p1 + 1) % (len - 1);
+            const arr = valid.split('');
+            arr[p1] = String((parseInt(arr[p1], 10) + 1 + Math.floor(Math.random() * 9)) % 10);
+            arr[p2] = String((parseInt(arr[p2], 10) + 1 + Math.floor(Math.random() * 9)) % 10);
+            stats.double.total++;
+            if (!std.evaluate(arr.join('')).isValid) stats.double.caught++;
+          }
+        }
+
+        rows.push({ std, stats });
+      });
+
+      const renderCell = (st) => {
+        const pct = st.total ? (st.caught / st.total) * 100 : 100;
+        const barColor = pct >= 99.9 ? 'bg-emerald-500' : pct >= 90 ? 'bg-indigo-500' : pct >= 50 ? 'bg-amber-500' : 'bg-rose-500';
+        return `
+          <td class="py-3.5 px-4">
+            <div class="flex items-center justify-between text-xs font-mono mb-1">
+              <span class="font-bold text-slate-900">${pct.toFixed(1)}%</span>
+              <span class="text-[10px] text-slate-400">${st.caught}/${st.total}</span>
+            </div>
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div class="${barColor} h-full rounded-full" style="width: ${pct}%"></div>
+            </div>
+          </td>
+        `;
+      };
+
+      document.getElementById('benchmark-results-container').innerHTML = `
+        <table class="w-full text-left border-collapse">
+          <thead class="bg-slate-50 border-b border-slate-200">
+            <tr class="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <th class="py-3 px-4">Standard</th>
+              <th class="py-3 px-4">Single-Digit Typos</th>
+              <th class="py-3 px-4">Adjacent Swaps</th>
+              <th class="py-3 px-4">Jump Swaps (2 apart)</th>
+              <th class="py-3 px-4">Random Double-Digit</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 bg-white text-sm">
+            ${rows
+              .map(
+                (r) => `
+                <tr class="hover:bg-slate-50/70">
+                  <td class="py-3.5 px-4">
+                    <div class="font-bold text-slate-900">${r.std.name}</div>
+                    <div class="text-xs text-slate-500">${r.std.category} · Mod ${r.std.mod}</div>
+                  </td>
+                  ${renderCell(r.stats.single)}
+                  ${renderCell(r.stats.adjacent)}
+                  ${renderCell(r.stats.jump)}
+                  ${renderCell(r.stats.double)}
+                </tr>
+              `
+              )
+              .join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    /**
+     * =========================================================================
+     * 10. INITIALIZATION & EVENT LISTENERS
+     * =========================================================================
+     */
+    document.getElementById('number-input').addEventListener('input', (e) => {
+      state.rawInput = e.target.value;
+      renderVerifyTab();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeInspectModal();
+    });
+
+    // Boot with Luhn 09/90 blind-spot preset so Tab 1 & Tab 2 are immediately rich
+    (function init() {
+      handleStandardChange('luhn');
+    })();
+  </script>
+</body>
+</html>
